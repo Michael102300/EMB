@@ -1,0 +1,1351 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Dashboard + Digital Twin (Unified)</title>
+
+    <style>
+      :root {
+        --accent: #4f46e5;
+        --accent-h: #4338ca;
+        --danger: #ef4444;
+        --success: #22c55e;
+        --warn: #f59e0b;
+        --border: #e2e4e9;
+        --muted: #6b7280;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        background: #ececec;
+        font-family: system-ui, sans-serif;
+      }
+
+      h3 {
+        margin: 0 0 12px 0;
+        font-size: 1.1rem;
+        color: #333;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 6px;
+      }
+
+      /* ---- GRID DE PANELES ---- */
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 12px;
+        padding: 12px;
+      }
+
+      .panel {
+        background: #fff;
+        padding: 16px;
+        border-radius: 10px;
+        box-shadow: 0px 2px 6px #0002;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* ---- LOG ---- */
+      #log {
+        background: #111;
+        color: #0f0;
+        height: 200px;
+        overflow-y: auto;
+        border-radius: 6px;
+        padding: 10px;
+        white-space: pre-wrap;
+        font-family: monospace;
+        font-size: 0.85rem;
+      }
+
+      /* ---- TOPIC FILTER BUTTONS ---- */
+      .topic-btn {
+        padding: 4px 8px;
+        background: #ccc;
+        border-radius: 6px;
+        border: none;
+        margin: 2px;
+        cursor: pointer;
+        font-size: 0.8rem;
+      }
+      .topic-btn.active {
+        background: var(--success);
+        color: white;
+      }
+
+      /* ---- CANVAS CAMERA ---- */
+      #cam {
+        border: 1px solid #555;
+        width: 100%;
+        max-width: 320px;
+        height: auto;
+        display: block;
+        margin: 0 auto;
+      }
+
+      /* ---- ANÁLISIS DE COLOR ---- */
+      .col-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .col-box {
+        background: #f4f4f4;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 8px 6px;
+        text-align: center;
+        font-size: 0.78rem;
+      }
+      .col-box .col-title {
+        font-weight: 700;
+        font-size: 0.7rem;
+        color: #888;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      .color-dot {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        margin: 2px;
+        opacity: 0.25;
+        transition:
+          opacity 0.2s,
+          transform 0.2s;
+      }
+      .color-dot.active {
+        opacity: 1;
+        transform: scale(1.3);
+      }
+      .dot-r {
+        background: #ef4444;
+      }
+      .dot-g {
+        background: #22c55e;
+      }
+      .dot-b {
+        background: #3b82f6;
+      }
+      .analysis-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 0.82rem;
+      }
+      .analysis-bar-wrap {
+        flex: 1;
+        height: 8px;
+        background: #e5e7eb;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .analysis-bar {
+        height: 100%;
+        width: 0;
+        border-radius: 4px;
+        transition: width 0.2s;
+      }
+      .dominant-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        background: #e5e7eb;
+        color: #555;
+        margin-top: 8px;
+      }
+
+      /* ---- INPUTS GENÉRICOS ---- */
+      label {
+        font-size: 0.85rem;
+        color: #555;
+        margin-top: 6px;
+        display: block;
+      }
+      input[type="text"],
+      input[type="number"],
+      textarea {
+        margin: 4px 0 10px 0;
+        width: 100%;
+        padding: 8px;
+        box-sizing: border-box;
+        font-size: 0.95rem;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+      }
+      textarea {
+        height: 80px;
+        resize: vertical;
+        font-family: monospace;
+      }
+
+      button {
+        padding: 8px 12px;
+        margin: 4px 2px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        background: #e0e0e0;
+        font-weight: 500;
+        transition: background 0.2s;
+      }
+      button:hover {
+        background: #d0d0d0;
+      }
+      button.btn-primary {
+        background: var(--accent);
+        color: white;
+      }
+      button.btn-primary:hover {
+        background: var(--accent-h);
+      }
+      button.btn-danger {
+        background: var(--danger);
+        color: white;
+      }
+
+      /* ---- JOYSTICK Y CONTROLES UNIFICADOS ---- */
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+      .slider-row input[type="range"] {
+        flex: 1;
+        accent-color: var(--accent);
+      }
+
+      #joystick-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        margin-top: 10px;
+      }
+      #joystick-area {
+        position: relative;
+        width: 160px;
+        height: 160px;
+        background: #fafafa;
+        border: 2px solid var(--border);
+        border-radius: 50%;
+        touch-action: none;
+        cursor: grab;
+        user-select: none;
+      }
+      #joystick-area::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle at 50% 50%,
+          var(--border) 1px,
+          transparent 1px
+        );
+        background-size: 20px 20px;
+      }
+      #joy-line-v {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        width: 1px;
+        height: 100%;
+        background: var(--border);
+      }
+      #joy-thumb {
+        position: absolute;
+        width: 44px;
+        height: 44px;
+        background: var(--accent);
+        border-radius: 50%;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        box-shadow: 0 4px 10px rgba(79, 70, 229, 0.4);
+      }
+      #joy-thumb.active {
+        box-shadow: 0 2px 5px rgba(79, 70, 229, 0.6);
+      }
+
+      .vel-display {
+        display: flex;
+        gap: 10px;
+        width: 100%;
+        justify-content: center;
+      }
+      .vel-box {
+        background: #f4f4f4;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px;
+        text-align: center;
+        min-width: 80px;
+      }
+      .vel-box .val {
+        font-size: 1.2rem;
+        font-weight: bold;
+        color: var(--accent);
+      }
+      .vel-box .lbl {
+        font-size: 0.7rem;
+        color: var(--muted);
+      }
+
+      /* ---- DPAD ---- */
+      .dpad {
+        display: grid;
+        grid-template-areas: ". up ." "left stop right" ". down .";
+        grid-template-columns: 50px 50px 50px;
+        gap: 5px;
+      }
+      .dpad-btn {
+        width: 50px;
+        height: 50px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+        font-size: 1.2rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+      }
+      .dpad-btn:active,
+      .dpad-btn.pressed {
+        background: var(--accent);
+        color: #fff;
+        transform: scale(0.95);
+      }
+      .dpad-stop {
+        font-size: 0.65rem;
+        font-weight: bold;
+        background: #eee;
+      }
+      .dpad-stop:active,
+      .dpad-stop.pressed {
+        background: var(--danger);
+        color: white;
+      }
+      [data-dir="up"] {
+        grid-area: up;
+      }
+      [data-dir="left"] {
+        grid-area: left;
+      }
+      [data-dir="stop"] {
+        grid-area: stop;
+      }
+      [data-dir="right"] {
+        grid-area: right;
+      }
+      [data-dir="down"] {
+        grid-area: down;
+      }
+
+      /* ---- OLED PREVIEW ---- */
+      #oled-preview {
+        background: #000;
+        color: #fff;
+        border-radius: 6px;
+        padding: 10px;
+        font-family: monospace;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        min-height: 80px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="grid">
+      <section class="panel" id="panel-connection">
+        <h3>Conexión WebSocket</h3>
+
+        <label>IP del Broker:</label>
+        <input type="text" id="ip" value="192.168.1.3" />
+
+        <label>Puerto:</label>
+        <input type="text" id="port" value="8080" />
+
+        <div style="display: flex; gap: 8px">
+          <button id="btnConnect" class="btn-primary" style="flex: 1">
+            Conectar
+          </button>
+          <button
+            id="btnDisconnect"
+            class="btn-danger"
+            style="flex: 1"
+            disabled
+          >
+            Desconectar
+          </button>
+        </div>
+
+        <p
+          id="status"
+          style="margin-top: 10px; font-weight: 500; font-size: 0.9rem"
+        >
+          🔴 Desconectado
+        </p>
+      </section>
+      <section class="panel" id="panel-gemelo">
+        <h3>Gemelo Virtual 3D</h3>
+        <label>Nombre Coreografía</label>
+        <input type="text" id="coreoName" value="ymca" />
+        <div style="display: flex; gap: 8px">
+          <button id="btnSubRobot" style="flex: 1">Spawn Robot</button>
+          <button id="btnStartCoreo" class="btn-primary" style="flex: 1">
+            Iniciar Coreografía
+          </button>
+        </div>
+        <div
+          id="render1"
+          style="
+            width: 100%;
+            height: 300px;
+            background: #ddd;
+            margin-top: 10px;
+            border-radius: 8px;
+            overflow: hidden;
+          "
+        ></div>
+      </section>
+      <section class="panel" id="panel-subs">
+        <h3>Suscripciones del PubSub</h3>
+        <button id="btnRefreshSubs">Actualizar Vista</button>
+        <ul
+          id="subsList"
+          style="
+            list-style: none;
+            padding-left: 0;
+            font-family: monospace;
+            font-size: 0.85rem;
+            overflow-y: auto;
+            flex: 1;
+          "
+        ></ul>
+      </section>
+
+      <section class="panel">
+        <h3>Control de Movimiento (v, w)</h3>
+
+        <label>Vel. lineal máx: <span id="lbl-max-lin">70</span>%</label>
+        <div class="slider-row">
+          <input type="range" id="sld-max-lin" min="10" max="100" value="70" />
+        </div>
+
+        <label>Vel. angular máx: <span id="lbl-max-ang">50</span>%</label>
+        <div class="slider-row">
+          <input type="range" id="sld-max-ang" min="10" max="100" value="50" />
+        </div>
+
+        <div id="joystick-wrap">
+          <div id="joystick-area">
+            <div id="joy-line-v"></div>
+            <div id="joy-thumb"></div>
+          </div>
+
+          <div class="vel-display">
+            <div class="vel-box">
+              <div class="val" id="val-linear">0</div>
+              <div class="lbl">Lin (%)</div>
+            </div>
+            <div class="vel-box">
+              <div class="val" id="val-angular">0</div>
+              <div class="lbl">Ang (%)</div>
+            </div>
+          </div>
+
+          <div class="dpad">
+            <button class="dpad-btn" data-dir="up">▲</button>
+            <button class="dpad-btn" data-dir="left">◀</button>
+            <button class="dpad-btn dpad-stop" data-dir="stop">STOP</button>
+            <button class="dpad-btn" data-dir="right">▶</button>
+            <button class="dpad-btn" data-dir="down">▼</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>Brazo MeArm (alfas)</h3>
+
+        <label>Base (−90°..90°): <span id="lbl-s0">0</span>°</label>
+        <div class="slider-row">
+          <input type="range" id="sld-s0" min="-90" max="90" value="0" />
+        </div>
+
+        <label>Hombro (0°..180°): <span id="lbl-s1">76</span>°</label>
+        <div class="slider-row">
+          <input type="range" id="sld-s1" min="0" max="180" value="76" />
+        </div>
+
+        <label>Codo (0°..65°): <span id="lbl-s2">0</span>°</label>
+        <div class="slider-row">
+          <input type="range" id="sld-s2" min="0" max="65" value="0" />
+        </div>
+
+        <label>Duración (s): <span id="lbl-dur">1.0</span></label>
+        <div class="slider-row">
+          <input
+            type="range"
+            id="sld-dur"
+            min="0.2"
+            max="5"
+            step="0.1"
+            value="1.0"
+          />
+        </div>
+
+        <button class="btn-primary" onclick="sendUnifiedCommand()">
+          Enviar Posición (Unificado)
+        </button>
+      </section>
+
+      <section class="panel" id="panel-messages">
+        <h3>Configuración y Mensajes</h3>
+
+        <div style="display: flex; gap: 8px">
+          <div style="flex: 1">
+            <label>Prefijo base</label>
+            <input type="text" id="basePrefix" value="UDFJC/emb1" />
+          </div>
+          <div style="width: 80px">
+            <label>ID Robot</label>
+            <input type="number" id="robotId" value="0" min="0" step="1" />
+          </div>
+        </div>
+
+        <label>Prefijo completo (solo lectura)</label>
+        <input
+          type="text"
+          id="fullPrefix"
+          readonly
+          style="background: #f0f0f0"
+        />
+
+        <hr
+          style="
+            width: 100%;
+            border: 0;
+            border-top: 1px solid #ddd;
+            margin: 10px 0;
+          "
+        />
+
+        <label>Tópico (sufijo)</label>
+        <input type="text" id="msgTopic" value="robot/cmd" />
+
+        <label>Payload JSON</label>
+        <textarea id="msgPayload">
+{"v": 0, "w": 0, "alfa0": 0, "alfa1": 76, "alfa2": 0, "duration": 1}</textarea
+        >
+
+        <div style="display: flex; gap: 8px">
+          <button id="btnPub" class="btn-primary" style="flex: 1">
+            Publicar
+          </button>
+          <button id="btnSub" style="flex: 1">Suscribir</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>OLED Display</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+          <div>
+            <label>Línea 0</label
+            ><input type="text" id="oled-l0" value="Robot Online" />
+          </div>
+          <div>
+            <label>Línea 1</label><input type="text" id="oled-l1" value="" />
+          </div>
+          <div>
+            <label>Línea 2</label><input type="text" id="oled-l2" value="" />
+          </div>
+          <div>
+            <label>Línea 3</label><input type="text" id="oled-l3" value="" />
+          </div>
+        </div>
+        <button class="btn-primary" id="btnSendOled">Enviar al display</button>
+        <label>Vista previa:</label>
+        <div id="oled-preview"></div>
+      </section>
+
+      <section class="panel" id="panel-log">
+        <h3>Log / Consola</h3>
+        <div
+          id="filters"
+          style="margin-bottom: 8px; display: flex; flex-wrap: wrap"
+        ></div>
+        <pre id="log"></pre>
+        <button
+          onclick="document.getElementById('log').textContent = ''"
+          style="font-size: 0.8rem; margin-top: 8px"
+        >
+          Limpiar Log
+        </button>
+      </section>
+
+      <section class="panel" id="panel-camera">
+        <h3>Cámara (camera/frame)</h3>
+        <canvas id="cam" width="320" height="240"></canvas>
+        <p
+          id="camInfo"
+          style="
+            font-size: 0.8rem;
+            color: #666;
+            text-align: center;
+            margin-top: 4px;
+          "
+        ></p>
+        <div
+          style="display: flex; gap: 8px; margin-top: 8px; align-items: center"
+        >
+          <button id="btnTracking" style="flex: 1">Tracking OFF</button>
+          <span id="trackingStatus" style="font-size: 0.8rem; color: #888"
+            >Sin detección</span
+          >
+        </div>
+      </section>
+    </div>
+    <script>
+      /* ============================================================
+       PUBSUB LOCAL CON WILDCARDS Y API DE BUS
+       ============================================================ */
+      function compareTopics(pattern, topic) {
+        const p = pattern.split("/");
+        const t = topic.split("/");
+        for (let i = 0; i < p.length; i++) {
+          if (p[i] === "#") return true;
+          if (p[i] === "+") {
+            if (i >= t.length) return false;
+            continue;
+          }
+          if (i >= t.length) return false;
+          if (p[i] !== t[i]) return false;
+        }
+        return p.length === t.length;
+      }
+
+      class PubSub {
+        constructor() {
+          this.subs = {};
+          this.prefix = "";
+        }
+
+        subscribe(pattern, cb) {
+          if (!this.subs[pattern]) this.subs[pattern] = [];
+          this.subs[pattern].push(cb);
+          refreshSubscriptionsPanel();
+        }
+
+        publish(topic, message) {
+          for (const pattern in this.subs) {
+            if (compareTopics(pattern, topic)) {
+              this.subs[pattern].forEach((cb) => cb(topic, message));
+            }
+          }
+          if (this.subs["*"]) {
+            this.subs["*"].forEach((cb) => cb(topic, message));
+          }
+        }
+      }
+
+      const bus = new PubSub();
+      let ws = null;
+
+      // Métodos extendidos
+      bus.pub = function (topic, message) {
+        bus.publish(topic, message);
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: "PUB", topic, data: message }));
+          addLog(topic, "↑ PUB WS");
+        }
+      };
+      bus.pub_pre = function (sufijo, message) {
+        let suf = (sufijo || "").trim();
+        if (suf.startsWith("/")) suf = suf.slice(1);
+        bus.pub(bus.prefix + "/" + suf, message);
+      };
+      bus.sub = function (topic, callback) {
+        bus.subscribe(topic, callback);
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: "SUB", topic }));
+        }
+      };
+      bus.sub_pre = function (sufijo, callback) {
+        let suf = (sufijo || "").trim();
+        if (suf.startsWith("/")) suf = suf.slice(1);
+        bus.sub(bus.prefix + "/" + suf, callback);
+      };
+
+      /* ============================================================
+       PREFIJOS Y CONFIG
+       ============================================================ */
+      const basePrefixInput = document.getElementById("basePrefix");
+      const robotIdInput = document.getElementById("robotId");
+      const fullPrefixInput = document.getElementById("fullPrefix");
+
+      function updatePrefixFromParts() {
+        let base = (basePrefixInput.value || "").trim();
+        if (base.endsWith("/")) base = base.slice(0, -1);
+        let robotId = (robotIdInput.value || "").trim();
+        if (robotId === "") robotId = "0";
+        fullPrefixInput.value = base + "/robot" + robotId;
+        bus.prefix = fullPrefixInput.value;
+      }
+
+      updatePrefixFromParts();
+      basePrefixInput.oninput = updatePrefixFromParts;
+      robotIdInput.oninput = updatePrefixFromParts;
+
+      /* ============================================================
+       CLIENTE WEBSOCKET
+       ============================================================ */
+      let CLIENT_MAC = localStorage.getItem("client_mac");
+      if (!CLIENT_MAC) {
+        CLIENT_MAC = crypto.randomUUID();
+        localStorage.setItem("client_mac", CLIENT_MAC);
+      }
+
+      const statusBox = document.getElementById("status");
+      const btnConnect = document.getElementById("btnConnect");
+      const btnDisconnect = document.getElementById("btnDisconnect");
+
+      btnConnect.onclick = () => {
+        const ip = document.getElementById("ip").value;
+        const port = document.getElementById("port").value;
+        const url = `ws://${ip}:${port}/ws`;
+
+        addLog("debug", `Conectando a ${url}...`);
+        ws = new WebSocket(url);
+        ws.binaryType = "arraybuffer";
+
+        ws.onopen = () => {
+          statusBox.textContent = "🟢 Conectado";
+          btnConnect.disabled = true;
+          btnDisconnect.disabled = false;
+          addLog("debug", "WS conectado");
+
+          // Reenviar al broker todas las suscripciones que ya están registradas
+          for (const pattern in bus.subs) {
+            if (pattern !== "*") {
+              ws.send(JSON.stringify({ action: "SUB", topic: pattern }));
+            }
+          }
+        };
+
+        ws.onclose = () => {
+          statusBox.textContent = "🔴 Desconectado";
+          btnConnect.disabled = false;
+          btnDisconnect.disabled = true;
+          addLog("debug", "WS cerrado");
+          ws = null;
+        };
+
+        ws.onerror = (e) => addLog("debug", "WS error");
+
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.action === "PUB") bus.publish(msg.topic, msg.data);
+            else if (msg.topic) bus.publish(msg.topic, msg.data || msg);
+          } catch (e) {
+            console.error("No JSON:", e);
+          }
+        };
+      };
+
+      btnDisconnect.onclick = () => {
+        if (ws) ws.close();
+      };
+
+      /* ============================================================
+       PANEL DE SUSCRIPCIONES
+       ============================================================ */
+      const subsList = document.getElementById("subsList");
+      function refreshSubscriptionsPanel() {
+        subsList.innerHTML = "";
+        for (const pattern in bus.subs) {
+          const count = bus.subs[pattern].length;
+          const li = document.createElement("li");
+          li.innerHTML = `<b>${pattern}</b> <span style="color:#888">(${count})</span>`;
+          subsList.appendChild(li);
+        }
+      }
+      document.getElementById("btnRefreshSubs").onclick =
+        refreshSubscriptionsPanel;
+      refreshSubscriptionsPanel();
+
+      /* ============================================================
+       LOG + FILTRO
+       ============================================================ */
+      const logBox = document.getElementById("log");
+      const filtersDiv = document.getElementById("filters");
+      const topicButtons = {};
+      let visibleTopics = new Set([
+        "debug",
+        "robot/cmd",
+        "camera/frame",
+        "oled/display",
+      ]);
+
+      function addTopicButton(topic) {
+        if (topicButtons[topic]) return;
+        const btn = document.createElement("button");
+        btn.className =
+          "topic-btn" + (visibleTopics.has(topic) ? " active" : "");
+        btn.textContent = topic;
+        btn.onclick = () => {
+          const active = btn.classList.toggle("active");
+          if (active) visibleTopics.add(topic);
+          else visibleTopics.delete(topic);
+        };
+        filtersDiv.appendChild(btn);
+        topicButtons[topic] = btn;
+      }
+
+      function addLog(topic, txt) {
+        if (!topicButtons[topic]) addTopicButton(topic);
+        if (!visibleTopics.has(topic)) return;
+        logBox.textContent += `[${topic}] ${txt}\n`;
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      bus.subscribe("*", (topic, msg) => {
+        // Filtrar tópicos de alta frecuencia para no saturar el log
+        if (
+          topic.includes("camera/frame") ||
+          topic.includes("sensors/distance") ||
+          topic.includes("sensors/battery")
+        )
+          return;
+        let txt = typeof msg === "object" ? JSON.stringify(msg) : String(msg);
+        addLog(topic, "↓ " + txt);
+      });
+
+      // Iniciar botones por defecto
+      visibleTopics.forEach(addTopicButton);
+
+      /* ============================================================
+       NÚCLEO UNIFICADO DEL ROBOT (robot/cmd)
+       ============================================================ */
+      let lastLinear = 0;
+      let lastAngular = 0;
+
+      function sendUnifiedCommand(overrides = {}) {
+        const payload = {
+          v: overrides.v !== undefined ? overrides.v : lastLinear || 0,
+          w: overrides.w !== undefined ? overrides.w : lastAngular || 0,
+          alfa0:
+            overrides.alfa0 !== undefined
+              ? overrides.alfa0
+              : parseFloat(document.getElementById("sld-s0").value),
+          alfa1:
+            overrides.alfa1 !== undefined
+              ? overrides.alfa1
+              : parseFloat(document.getElementById("sld-s1").value),
+          alfa2:
+            overrides.alfa2 !== undefined
+              ? overrides.alfa2
+              : parseFloat(document.getElementById("sld-s2").value),
+          duration:
+            overrides.duration !== undefined
+              ? overrides.duration
+              : parseFloat(document.getElementById("sld-dur").value),
+        };
+        bus.pub_pre("robot/cmd", payload);
+      }
+
+      /* ============================================================
+       JOYSTICK
+       ============================================================ */
+      const area = document.getElementById("joystick-area");
+      const thumb = document.getElementById("joy-thumb");
+      let joyActive = false,
+        joyInterval = null;
+
+      function getMaxLin() {
+        return parseInt(document.getElementById("sld-max-lin").value);
+      }
+      function getMaxAng() {
+        return parseInt(document.getElementById("sld-max-ang").value);
+      }
+
+      function joyUpdate(clientX, clientY) {
+        const rect = area.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const R = rect.width / 2;
+
+        let dx = clientX - cx,
+          dy = clientY - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > R) {
+          dx *= R / dist;
+          dy *= R / dist;
+        }
+
+        thumb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        lastLinear = Math.round((-dy / R) * getMaxLin());
+        lastAngular = Math.round((-dx / R) * getMaxAng());
+
+        document.getElementById("val-linear").textContent = lastLinear;
+        document.getElementById("val-angular").textContent = lastAngular;
+      }
+
+      function joyStop() {
+        thumb.style.transform = "translate(-50%, -50%)";
+        thumb.classList.remove("active");
+        joyActive = false;
+        clearInterval(joyInterval);
+        joyInterval = null;
+        lastLinear = 0;
+        lastAngular = 0;
+        document.getElementById("val-linear").textContent = 0;
+        document.getElementById("val-angular").textContent = 0;
+        sendUnifiedCommand({ v: 0, w: 0 });
+      }
+
+      function startJoy(clientX, clientY) {
+        joyActive = true;
+        thumb.classList.add("active");
+        joyUpdate(clientX, clientY);
+        if (!joyInterval) {
+          joyInterval = setInterval(() => {
+            if (joyActive)
+              sendUnifiedCommand({ v: lastLinear, w: lastAngular });
+          }, 80);
+        }
+      }
+
+      area.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        startJoy(e.clientX, e.clientY);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (joyActive) joyUpdate(e.clientX, e.clientY);
+      });
+      window.addEventListener("mouseup", () => {
+        if (joyActive) joyStop();
+      });
+
+      area.addEventListener(
+        "touchstart",
+        (e) => {
+          e.preventDefault();
+          startJoy(e.touches[0].clientX, e.touches[0].clientY);
+        },
+        { passive: false },
+      );
+      window.addEventListener(
+        "touchmove",
+        (e) => {
+          if (joyActive) joyUpdate(e.touches[0].clientX, e.touches[0].clientY);
+        },
+        { passive: true },
+      );
+      window.addEventListener("touchend", () => {
+        if (joyActive) joyStop();
+      });
+
+      // Sliders label update
+      [
+        "sld-max-lin",
+        "sld-max-ang",
+        "sld-s0",
+        "sld-s1",
+        "sld-s2",
+        "sld-dur",
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        const lbl = document.getElementById(id.replace("sld-", "lbl-"));
+        if (el && lbl) el.oninput = (e) => (lbl.textContent = e.target.value);
+      });
+
+      /* ============================================================
+       D-PAD Y TECLADO
+       ============================================================ */
+      const dpadMap = {
+        up: () => ({ v: getMaxLin(), w: 0 }),
+        down: () => ({ v: -getMaxLin(), w: 0 }),
+        left: () => ({ v: 0, w: getMaxAng() }),
+        right: () => ({ v: 0, w: -getMaxAng() }),
+        stop: () => ({ v: 0, w: 0 }),
+      };
+
+      document.querySelectorAll(".dpad-btn").forEach((btn) => {
+        let interval = null;
+        const dir = btn.dataset.dir;
+        const press = () => {
+          btn.classList.add("pressed");
+          sendUnifiedCommand(dpadMap[dir]());
+          if (dir !== "stop" && !interval)
+            interval = setInterval(
+              () => sendUnifiedCommand(dpadMap[dir]()),
+              120,
+            );
+        };
+        const release = () => {
+          btn.classList.remove("pressed");
+          clearInterval(interval);
+          interval = null;
+          if (dir !== "stop") sendUnifiedCommand({ v: 0, w: 0 });
+        };
+        btn.addEventListener("mousedown", press);
+        btn.addEventListener("mouseup", release);
+        btn.addEventListener("mouseleave", release);
+        btn.addEventListener(
+          "touchstart",
+          (e) => {
+            e.preventDefault();
+            press();
+          },
+          { passive: false },
+        );
+        btn.addEventListener("touchend", release);
+      });
+
+      const keyMap = {
+        ArrowUp: "up",
+        w: "up",
+        W: "up",
+        ArrowDown: "down",
+        s: "down",
+        S: "down",
+        ArrowLeft: "left",
+        a: "left",
+        A: "left",
+        ArrowRight: "right",
+        d: "right",
+        D: "right",
+        " ": "stop",
+      };
+      const pressedKeys = new Set();
+      window.addEventListener("keydown", (e) => {
+        const dir = keyMap[e.key];
+        if (!dir || pressedKeys.has(e.key)) return;
+        pressedKeys.add(e.key);
+        document.querySelector(`[data-dir="${dir}"]`)?.classList.add("pressed");
+        sendUnifiedCommand(dpadMap[dir]());
+      });
+      window.addEventListener("keyup", (e) => {
+        const dir = keyMap[e.key];
+        if (!dir) return;
+        pressedKeys.delete(e.key);
+        document
+          .querySelector(`[data-dir="${dir}"]`)
+          ?.classList.remove("pressed");
+        if (dir !== "stop") sendUnifiedCommand({ v: 0, w: 0 });
+      });
+
+      /* ============================================================
+       MENSAJES MANUALES
+       ============================================================ */
+      document.getElementById("btnPub").onclick = () => {
+        const sufix = document.getElementById("msgTopic").value;
+        const topic = `${bus.prefix}/${sufix}`;
+        try {
+          const data = JSON.parse(document.getElementById("msgPayload").value);
+          bus.pub(topic, data);
+        } catch (e) {
+          addLog("debug", "JSON Inválido");
+        }
+      };
+
+      document.getElementById("btnSub").onclick = () => {
+        const sufix = document.getElementById("msgTopic").value;
+        bus.sub(`${bus.prefix}/${sufix}`, (msg, t) => {
+          /* manejado por log general */
+        });
+      };
+
+      /* ============================================================
+       OLED REMOTO
+       ============================================================ */
+      function updateOledPreview() {
+        const lines = [0, 1, 2, 3].map(
+          (i) => document.getElementById("oled-l" + i).value,
+        );
+        document.getElementById("oled-preview").textContent = lines
+          .map((l) => (l + " ".repeat(16)).slice(0, 16))
+          .join("\n");
+      }
+      [0, 1, 2, 3].forEach(
+        (i) =>
+          (document.getElementById("oled-l" + i).oninput = updateOledPreview),
+      );
+      updateOledPreview();
+
+      document.getElementById("btnSendOled").onclick = () => {
+        const msg = { clear: true, show: true };
+        [0, 1, 2, 3].forEach((i) => {
+          const v = document.getElementById("oled-l" + i).value;
+          if (v !== "") msg["line" + i] = v;
+        });
+        bus.pub_pre("oled/display", msg);
+      };
+      /* ============================================================
+       CÁMARA — JPEG sobre canvas con overlay de análisis de color
+       ============================================================ */
+      const canvasCam = document.getElementById("cam");
+      const ctxCam = canvasCam.getContext("2d");
+      let frameCount = 0;
+      let lastAnalysis = null;
+
+      const COLOR_DEFS = [
+        { key: "red", label: "ROJO", hex: "#ef4444" },
+        { key: "green", label: "VERDE", hex: "#22c55e" },
+        { key: "blue", label: "AZUL", hex: "#3b82f6" },
+      ];
+      const COL_IDX = { izquierda: 0, centro: 1, derecha: 2 };
+
+      function drawOverlay(w, h) {
+        if (!lastAnalysis) return;
+        const {
+          present = {},
+          percent = {},
+          column = {},
+          dominant = "---",
+        } = lastAnalysis;
+        const colW = Math.round(w / 3);
+        const COL_NAMES = ["IZQUIERDA", "CENTRO", "DERECHA"];
+        const TO_IDX = { izquierda: 0, centro: 1, derecha: 2 };
+
+        // Agrupar colores detectados por columna
+        const cols = [[], [], []];
+        COLOR_DEFS.forEach((c) => {
+          if (!present[c.key]) return;
+          const idx = TO_IDX[column[c.key]];
+          if (idx !== undefined)
+            cols[idx].push({ ...c, pct: percent[c.key] || 0 });
+        });
+
+        // Líneas divisoras sólidas
+        ctxCam.strokeStyle = "rgba(255,255,255,0.75)";
+        ctxCam.lineWidth = 2;
+        ctxCam.setLineDash([]);
+        [colW, 2 * colW].forEach((x) => {
+          ctxCam.beginPath();
+          ctxCam.moveTo(x, 0);
+          ctxCam.lineTo(x, h);
+          ctxCam.stroke();
+        });
+
+        // Cabecera de cada columna: IZQUIERDA / CENTRO / DERECHA
+        COL_NAMES.forEach((name, i) => {
+          const x0 = i * colW;
+          ctxCam.fillStyle = "rgba(0,0,0,0.65)";
+          ctxCam.fillRect(x0 + 1, 0, colW - 2, 22);
+          ctxCam.fillStyle = "#fff";
+          ctxCam.font = "bold 10px monospace";
+          ctxCam.textAlign = "center";
+          ctxCam.fillText(name, x0 + colW / 2, 15);
+        });
+        ctxCam.textAlign = "left";
+
+        // Badge de color centrado en cada columna
+        cols.forEach((entries, i) => {
+          if (!entries.length) return;
+          const x0 = i * colW;
+          const e = entries[0]; // color con más presencia en esa columna
+          const bw = colW - 20;
+          const bh = 36;
+          const bx = x0 + 10;
+          const by = Math.round(h / 2) - Math.round(bh / 2);
+
+          // Fondo del badge con el color detectado
+          ctxCam.fillStyle = e.hex + "d0";
+          ctxCam.beginPath();
+          ctxCam.roundRect(bx, by, bw, bh, 6);
+          ctxCam.fill();
+
+          // Borde blanco fino
+          ctxCam.strokeStyle = "rgba(255,255,255,0.8)";
+          ctxCam.lineWidth = 1.5;
+          ctxCam.beginPath();
+          ctxCam.roundRect(bx, by, bw, bh, 6);
+          ctxCam.stroke();
+
+          // Nombre del color
+          ctxCam.fillStyle = "#fff";
+          ctxCam.font = "bold 13px monospace";
+          ctxCam.textAlign = "center";
+          ctxCam.fillText(e.label, x0 + colW / 2, by + bh / 2 + 5);
+          ctxCam.textAlign = "left";
+        });
+      }
+
+      bus.sub_pre("camera/frame", (topic, payload) => {
+        console.log(topic, payload);
+        if (!payload) return; // frame incompleto / null del broker
+        const { w, h, jpeg_b64 } = payload;
+        if (!jpeg_b64) return;
+        const img = new Image();
+        img.onload = () => {
+          canvasCam.width = w;
+          canvasCam.height = h;
+          ctxCam.drawImage(img, 0, 0);
+          drawOverlay(w, h);
+        };
+        console.log(payload, "camera frame");
+        img.src = "data:image/jpeg;base64," + jpeg_b64;
+        frameCount++;
+        document.getElementById("camInfo").textContent =
+          `Frame #${frameCount} — ${w}×${h}`;
+      });
+
+      /* ANÁLISIS — guarda estado para overlay y ejecuta tracking si está activo */
+      let trackingActive = false;
+      let targetColor = null; // "red" | "green" | "blue" | null
+      let lastV = null,
+        lastW = null; // evita reenviar el mismo cmd
+      let lastTrackSend = 0; // throttle: evita saturar el broker
+      const TRACK_THROTTLE_MS = 250; // máx 4 cmds/s durante tracking
+
+      function sendIfChanged(v, w) {
+        if (v === lastV && w === lastW) return;
+        lastV = v;
+        lastW = w;
+        sendUnifiedCommand({ v, w, duration: 0 }); // dur=0 → Pico no para por timeout
+      }
+
+      const btnTracking = document.getElementById("btnTracking");
+      const trackingStatus = document.getElementById("trackingStatus");
+
+      const NAME_ES = { red: "ROJO", green: "VERDE", blue: "AZUL" };
+      const COLOR_OF = { rojo: "red", verde: "green", azul: "blue" };
+
+      btnTracking.onclick = () => {
+        trackingActive = !trackingActive;
+        btnTracking.textContent = trackingActive
+          ? "Tracking ON"
+          : "Tracking OFF";
+        btnTracking.classList.toggle("btn-primary", trackingActive);
+        if (!trackingActive) {
+          lastV = null;
+          lastW = null;
+          sendUnifiedCommand({ v: 0, w: 0 });
+          trackingStatus.textContent = targetColor
+            ? `En espera — objetivo: ${NAME_ES[targetColor]}`
+            : "Sin objetivo";
+        }
+      };
+
+      /* Escucha publicaciones de selección de color:
+         UDFJC/emb1/robot0/tracking/rojo  → seguir rojo
+         UDFJC/emb1/robot0/tracking/verde → seguir verde
+         UDFJC/emb1/robot0/tracking/azul  → seguir azul
+         UDFJC/emb1/robot0/tracking/stop  → detener tracking */
+      bus.sub_pre("tracking/+", (topic, _payload) => {
+        const cmd = topic.split("/").pop(); // última parte del tópico
+        if (cmd === "stop") {
+          targetColor = null;
+          sendUnifiedCommand({ v: 0, w: 0 });
+          trackingStatus.textContent = "Tracking detenido";
+          return;
+        }
+        const c = COLOR_OF[cmd];
+        if (!c) return;
+        targetColor = c;
+        trackingStatus.textContent = `Objetivo: ${NAME_ES[c]}`;
+        addLog("debug", `Color objetivo → ${NAME_ES[c]}`);
+      });
+
+      bus.sub_pre("camera/analysis", (topic, payload) => {
+        lastAnalysis = payload;
+
+        if (!trackingActive || !targetColor) return;
+
+        // Throttle: no saturar el broker con cmds a 6-7Hz
+        const now = Date.now();
+        if (now - lastTrackSend < TRACK_THROTTLE_MS) return;
+        lastTrackSend = now;
+
+        const { present = {}, column = {} } = payload;
+        const label = NAME_ES[targetColor];
+
+        if (!present[targetColor]) {
+          sendIfChanged(0, 0);
+          trackingStatus.textContent = `${label} no detectado — stop`;
+          return;
+        }
+
+        const col = column[targetColor] || "---";
+        const lin = getMaxLin();
+        const ang = getMaxAng();
+        let v = 0,
+          w = 0,
+          desc = "";
+
+        if (col === "centro") {
+          v = lin;
+          w = 0;
+          desc = `${label} centro → adelante`;
+        } else if (col === "izquierda") {
+          v = 0;
+          w = ang;
+          desc = `${label} izq → girar izq`;
+        } else if (col === "derecha") {
+          v = 0;
+          w = -ang;
+          desc = `${label} der → girar der`;
+        } else {
+          v = 0;
+          w = 0;
+          desc = `${label} sin columna — stop`;
+        }
+
+        sendIfChanged(v, w);
+        trackingStatus.textContent = desc;
+      });
+    </script>
+
+    <script type="module">
+      import { CorridorScene } from "./CorridorScene.js";
+      import { RoDifArm } from "./RoDifArm.js";
+
+      const world = new CorridorScene(document.getElementById("render1"));
+      const n_bots = 10;
+
+      document.getElementById("btnSubRobot").onclick = () => {
+        const n_robot = Number(document.getElementById("robotId").value);
+        const robot = new RoDifArm(world, bus, {
+          x: 0,
+          y: (n_robot - n_bots / 2) * 5,
+        });
+        addLog("debug", `Spawned robot en escena 3D ID: ${n_robot}`);
+      };
+
+      document.getElementById("btnStartCoreo").onclick = () => {
+        const name = document.getElementById("coreoName").value.trim();
+        const coreo = name === "" ? "ymca" : name;
+        bus.pub_pre("RPi/sequence", {
+          action: "execute_now",
+          name: coreo,
+        });
+        addLog("debug", `Iniciando coreografía: ${coreo}`);
+      };
+
+      /* (El código comentado de tu archivo original se mantiene aquí)
+       function coreografia(){
+         music.volume = 0.7;
+         music.currentTime = 0; 
+         music.play().then(() => { ... }).catch(err => ...);
+         setTimeout(() => music.pause(), 16000);
+         set_sequences()
+       }
+    */
+    </script>
+  </body>
+</html>
