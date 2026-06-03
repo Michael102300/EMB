@@ -45,18 +45,25 @@ class Scheduler:
 class WiFiManager:
     def __init__(self, ssid, password_file=".env"):
         self.ssid = ssid
-        self.password = "Michael1023."
+        self.password = "1234567890"
        # with open(password_file) as f:
         #    self.password = f.read().strip()
         self.wlan = network.WLAN(network.STA_IF)
         self.wlan.active(True)
 
-    def connect(self):
+    def connect(self, timeout_s=20):
         if not self.wlan.isconnected():
             self.wlan.connect(self.ssid, self.password)
-            while not self.wlan.isconnected():
+            for _ in range(timeout_s):
                 time.sleep(1)
-                print("wlan.status:", self.wlan.status())
+                status = self.wlan.status()
+                print("wlan.status:", status)
+                if self.wlan.isconnected():
+                    break
+                if status == -1:   # LINK_FAIL — no tiene sentido seguir esperando
+                    raise OSError("WiFi LINK_FAIL (-1)")
+            if not self.wlan.isconnected():
+                raise OSError("WiFi timeout tras {}s".format(timeout_s))
         print("WiFi OK. IP:", self.wlan.ifconfig()[0])
 
 

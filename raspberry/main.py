@@ -46,13 +46,13 @@ PASSWORD="1234567890"
 _motor_izq = DCMotor(LEFT_PWM_PIN,  LEFT_IN1_PIN,  LEFT_IN2_PIN)
 _motor_der = DCMotor(RIGHT_PWM_PIN, RIGHT_IN1_PIN, RIGHT_IN2_PIN)
 
-LEFT_CORRECTION  = 2.5   # Motor izquierdo recibe menos voltaje — compensa con duty más alto
+LEFT_CORRECTION  = 1.0   # Motor izquierdo recibe menos voltaje — compensa con duty más alto
 RIGHT_CORRECTION = 1.0   # Motor derecho OK
 
 # Invertir dirección si el robot va al revés.
 # Cambia -1 por 1 (o viceversa) sin tocar el cableado.
 MOTOR_DIR_V =  -1   # 1 = normal | -1 = invierte adelante/atrás
-MOTOR_DIR_W =  -1   # 1 = normal | -1 = invierte giro izq/der
+MOTOR_DIR_W =  1   # 1 = normal | -1 = invierte giro izq/der
 
 car = DifferentialDrive(_motor_izq, _motor_der, LEFT_CORRECTION, RIGHT_CORRECTION)
 
@@ -107,9 +107,20 @@ wifi      = WiFiManager(SSID)
 socket    = SocketClient("10.42.0.57", 5051, scheduler)  
 pubsub    = Node(socket, prefix='UDFJC/emb1/robot0/')
 
-wifi.connect()
-oled.screen_boot(ssid=SSID, ip=wifi.wlan.ifconfig()[0])
-time.sleep(1)
+try:
+    wifi.connect()
+    oled.screen_boot(ssid=SSID, ip=wifi.wlan.ifconfig()[0])
+    time.sleep(1)
+except OSError as e:
+    oled.print_lines([
+        "WiFi ERROR",
+        str(e)[:16],
+        "Reinicia",
+        "el Pico W"
+    ])
+    print("ERROR WiFi:", e)
+    while True:
+        time.sleep(1)   # queda en loop mostrando el error
 
 # =============================================================================
 # ESTADO COMPARTIDO OLED
@@ -246,20 +257,34 @@ class BatteryTask(Task):
 PICKUP_DIST_CM  = 20.0   # distancia de activación (cm)
 PICKUP_CONFIRM  = 2      # lecturas consecutivas para confirmar
 
-PICKUP_ARM_DUR  = 2.0    # segundos para mover el brazo
-PICKUP_ADV_SPD  = 30     # % velocidad avance hacia el objeto
-PICKUP_ADV_MS   = 800    # ms avanzando
-PICKUP_RET_SPD  = 30     # % velocidad de retroceso
+# ── Brazo — misma secuencia para recoger y depositar ─────────────────────
+PICKUP_ARM_LOW_DUR = 3.0  # s bajar brazo (tenedor abajo)
+PICKUP_ARM_UP_DUR  = 2.0  # s subir brazo (tenedor arriba)
+PICKUP_ADV_SPD  = 70     # % velocidad avance (meter/sacar tenedor)
+PICKUP_ADV_MS   = 100    # ms avanzando (breve)
+PICKUP_RET_SPD  = 30     # % velocidad retroceso final
 PICKUP_RET_MS   = 1200   # ms retrocediendo
 
-PICKUP_A0_LOW, PICKUP_A1_LOW, PICKUP_A2_LOW = 0,  0, 44  # brazo bajo (recoge)
-PICKUP_A0_UP,  PICKUP_A1_UP,  PICKUP_A2_UP  = 0, 76,  0  # brazo arriba (reposo)
+PICKUP_A0_LOW, PICKUP_A1_LOW, PICKUP_A2_LOW = 0, 20, 45  # tenedor abajo
+PICKUP_A0_UP,  PICKUP_A1_UP,  PICKUP_A2_UP  = 0, 62,  0  # tenedor arriba
 
-_PH_IDLE    = 0
-_PH_LOWER   = 1   # bajando brazo
-_PH_ADVANCE = 2   # avanzando
-_PH_RAISE   = 3   # subiendo brazo
-_PH_RETREAT = 4   # retrocediendo
+# ── Transporte — mover la bandeja a la zona de depósito (CALIBRAR) ────────
+TRANSPORT_W     = 40    # % giro derecha (MOTOR_DIR_W=-1 → gira der)
+TRANSPORT_W_MS  = 800   # ms girando ~90° ← CALIBRAR
+TRANSPORT_V     = 40    # % velocidad de avance
+TRANSPORT_V_MS  = 1000  # ms avanzando ~10cm ← CALIBRAR
+
+# ── Fases ─────────────────────────────────────────────────────────────────
+_PH_IDLE        = 0
+_PH_LOWER       = 1   # bajar brazo (tenedor al piso)
+_PH_ADVANCE     = 2   # avanzar brevemente (meter tenedor)
+_PH_RAISE       = 3   # subir brazo (levanta bandeja)
+_PH_TURN_R      = 4   # girar derecha hacia zona depósito
+_PH_MOVE        = 5   # avanzar hacia zona depósito
+_PH_DEP_LOWER   = 6   # bajar brazo (depositar)
+_PH_DEP_ADVANCE = 7   # avanzar brevemente (colocar)
+_PH_DEP_RAISE   = 8   # subir brazo (liberar bandeja)
+_PH_RETREAT     = 9   # retroceder y fin
 
 
 class UltrasonicTask(Task):
@@ -293,22 +318,82 @@ class UltrasonicTask(Task):
                 "duration": PICKUP_ADV_MS / 1000, "source": "pico"
             })
             self._next_phase(_PH_ADVANCE, PICKUP_ADV_MS)
-            print("[PICKUP] Avanzando...")
+            print("[PICKUP] Avanzando (meter tenedor)...")
 
         elif self._phase == _PH_ADVANCE and self._elapsed():
             car.stop()
-            arm.move_servo(0, PICKUP_A0_UP, PICKUP_ARM_DUR)
-            arm.move_servo(1, PICKUP_A1_UP, PICKUP_ARM_DUR)
-            arm.move_servo(2, PICKUP_A2_UP, PICKUP_ARM_DUR)
+            arm.move_servo(0, PICKUP_A0_UP, PICKUP_ARM_UP_DUR)
+            arm.move_servo(1, PICKUP_A1_UP, PICKUP_ARM_UP_DUR)
+            arm.move_servo(2, PICKUP_A2_UP, PICKUP_ARM_UP_DUR)
             self.pubsub.publish("robot/cmd", {
                 "v": 0, "w": 0,
                 "alfa0": PICKUP_A0_UP, "alfa1": PICKUP_A1_UP, "alfa2": PICKUP_A2_UP,
-                "duration": PICKUP_ARM_DUR, "source": "pico"
+                "duration": PICKUP_ARM_UP_DUR, "source": "pico"
             })
-            self._next_phase(_PH_RAISE, int(PICKUP_ARM_DUR * 1000))
-            print("[PICKUP] Subiendo brazo...")
+            self._next_phase(_PH_RAISE, int(PICKUP_ARM_UP_DUR * 1000))
+            print("[PICKUP] Subiendo brazo (levanta bandeja)...")
 
         elif self._phase == _PH_RAISE and self._elapsed():
+            # Girar a la derecha hacia zona de depósito
+            car.set_velocity(0, TRANSPORT_W * MOTOR_DIR_W)
+            self.pubsub.publish("robot/cmd", {
+                "v": 0, "w": TRANSPORT_W,
+                "alfa0": PICKUP_A0_UP, "alfa1": PICKUP_A1_UP, "alfa2": PICKUP_A2_UP,
+                "duration": TRANSPORT_W_MS / 1000, "source": "pico"
+            })
+            self._next_phase(_PH_TURN_R, TRANSPORT_W_MS)
+            print("[TRANSPORT] Girando derecha {}ms...".format(TRANSPORT_W_MS))
+
+        elif self._phase == _PH_TURN_R and self._elapsed():
+            # Avanzar hacia zona de depósito
+            car.set_velocity(TRANSPORT_V * MOTOR_DIR_V, 0)
+            self.pubsub.publish("robot/cmd", {
+                "v": TRANSPORT_V, "w": 0,
+                "alfa0": PICKUP_A0_UP, "alfa1": PICKUP_A1_UP, "alfa2": PICKUP_A2_UP,
+                "duration": TRANSPORT_V_MS / 1000, "source": "pico"
+            })
+            self._next_phase(_PH_MOVE, TRANSPORT_V_MS)
+            print("[TRANSPORT] Avanzando {}ms...".format(TRANSPORT_V_MS))
+
+        elif self._phase == _PH_MOVE and self._elapsed():
+            car.stop()
+            # Bajar brazo para depositar
+            arm.move_servo(0, PICKUP_A0_LOW, PICKUP_ARM_LOW_DUR)
+            arm.move_servo(1, PICKUP_A1_LOW, PICKUP_ARM_LOW_DUR)
+            arm.move_servo(2, PICKUP_A2_LOW, PICKUP_ARM_LOW_DUR)
+            self.pubsub.publish("robot/cmd", {
+                "v": 0, "w": 0,
+                "alfa0": PICKUP_A0_LOW, "alfa1": PICKUP_A1_LOW, "alfa2": PICKUP_A2_LOW,
+                "duration": PICKUP_ARM_LOW_DUR, "source": "pico"
+            })
+            self._next_phase(_PH_DEP_LOWER, int(PICKUP_ARM_LOW_DUR * 1000))
+            print("[DEPOSIT] Bajando brazo...")
+
+        elif self._phase == _PH_DEP_LOWER and self._elapsed():
+            # Avanzar brevemente para colocar bandeja
+            car.set_velocity(PICKUP_ADV_SPD * MOTOR_DIR_V, 0)
+            self.pubsub.publish("robot/cmd", {
+                "v": PICKUP_ADV_SPD, "w": 0,
+                "alfa0": PICKUP_A0_LOW, "alfa1": PICKUP_A1_LOW, "alfa2": PICKUP_A2_LOW,
+                "duration": PICKUP_ADV_MS / 1000, "source": "pico"
+            })
+            self._next_phase(_PH_DEP_ADVANCE, PICKUP_ADV_MS)
+            print("[DEPOSIT] Colocando bandeja...")
+
+        elif self._phase == _PH_DEP_ADVANCE and self._elapsed():
+            car.stop()
+            arm.move_servo(0, PICKUP_A0_UP, PICKUP_ARM_UP_DUR)
+            arm.move_servo(1, PICKUP_A1_UP, PICKUP_ARM_UP_DUR)
+            arm.move_servo(2, PICKUP_A2_UP, PICKUP_ARM_UP_DUR)
+            self.pubsub.publish("robot/cmd", {
+                "v": 0, "w": 0,
+                "alfa0": PICKUP_A0_UP, "alfa1": PICKUP_A1_UP, "alfa2": PICKUP_A2_UP,
+                "duration": PICKUP_ARM_UP_DUR, "source": "pico"
+            })
+            self._next_phase(_PH_DEP_RAISE, int(PICKUP_ARM_UP_DUR * 1000))
+            print("[DEPOSIT] Subiendo brazo (liberando)...")
+
+        elif self._phase == _PH_DEP_RAISE and self._elapsed():
             car.set_velocity(PICKUP_RET_SPD * (-MOTOR_DIR_V), 0)
             self.pubsub.publish("robot/cmd", {
                 "v": -PICKUP_RET_SPD, "w": 0,
@@ -316,7 +401,7 @@ class UltrasonicTask(Task):
                 "duration": PICKUP_RET_MS / 1000, "source": "pico"
             })
             self._next_phase(_PH_RETREAT, PICKUP_RET_MS)
-            print("[PICKUP] Retrocediendo...")
+            print("[DEPOSIT] Retrocediendo...")
 
         elif self._phase == _PH_RETREAT and self._elapsed():
             car.stop()
@@ -331,7 +416,7 @@ class UltrasonicTask(Task):
             self._close_count = 0
             self.period       = 500
             oled_state["source"] = "ultra"
-            print("[PICKUP] Rutina completada")
+            print("[MISSION] ¡Misión completa! ✓")
 
         # ── Sensor: solo en idle ──────────────────────────────────
         if self._phase != _PH_IDLE:
@@ -354,15 +439,15 @@ class UltrasonicTask(Task):
                 is_centering  = False
                 car.stop()
                 oled_state["source"] = "pickup"
-                arm.move_servo(0, PICKUP_A0_LOW, PICKUP_ARM_DUR)
-                arm.move_servo(1, PICKUP_A1_LOW, PICKUP_ARM_DUR)
-                arm.move_servo(2, PICKUP_A2_LOW, PICKUP_ARM_DUR)
+                arm.move_servo(0, PICKUP_A0_LOW, PICKUP_ARM_LOW_DUR)
+                arm.move_servo(1, PICKUP_A1_LOW, PICKUP_ARM_LOW_DUR)
+                arm.move_servo(2, PICKUP_A2_LOW, PICKUP_ARM_LOW_DUR)
                 self.pubsub.publish("robot/cmd", {
                     "v": 0, "w": 0,
                     "alfa0": PICKUP_A0_LOW, "alfa1": PICKUP_A1_LOW, "alfa2": PICKUP_A2_LOW,
-                    "duration": PICKUP_ARM_DUR, "source": "pico"
+                    "duration": PICKUP_ARM_LOW_DUR, "source": "pico"
                 })
-                self._next_phase(_PH_LOWER, int(PICKUP_ARM_DUR * 1000))
+                self._next_phase(_PH_LOWER, int(PICKUP_ARM_LOW_DUR * 1000))
                 self.pubsub.publish("tracking/stop", {})
                 print("[PICKUP] Objeto a {:.1f}cm — iniciando recogida".format(distance))
 
