@@ -1,5 +1,9 @@
 # Autonomous Cardboard Handling Robot
+
 **Final Project — Embedded Systems**
+
+Michael Andres Olivares Herrera - 20212005063
+Mateo Salamanca Pulido - 20211005107
 
 Autonomous robotic system capable of locating a colored marker, approaching it, picking up a cardboard tray, and depositing it at a target position — all without human intervention.
 
@@ -31,37 +35,40 @@ Autonomous robotic system capable of locating a colored marker, approaching it, 
 ```
 
 ### Network
-| Parameter | Value |
-|---|---|
-| WiFi SSID | `PlantaIIOT` |
-| Broker IP | `10.42.0.57` |
-| TCP Port | `5051` |
-| WebSocket Port | `8080` |
-| HTTP Port | `7777` |
-| Topic prefix | `UDFJC/emb1/robot0/` |
+
+| Parameter      | Value                |
+| -------------- | -------------------- |
+| WiFi SSID      | `PlantaIIOT`         |
+| Broker IP      | `10.42.0.57`         |
+| TCP Port       | `5051`               |
+| WebSocket Port | `8080`               |
+| HTTP Port      | `7777`               |
+| Topic prefix   | `UDFJC/emb1/robot0/` |
 
 ---
 
 ## Hardware
 
 ### ESP32-CAM (AI Thinker)
+
 - Camera OV2640 — 320×240 JPEG
 - WiFi 2.4GHz
 - Powered by separate supply (capacitor 2200µF to stabilize against motor current spikes)
 
 ### Pico W (RP2040)
-| Component | GPIO |
-|---|---|
-| Left Motor PWM | 21 |
-| Left Motor IN1/IN2 | 20, 19 |
-| Right Motor PWM | 22 |
-| Right Motor IN3/IN4 | 18, 17 |
-| Servo Base | 0 |
-| Servo Shoulder | 1 |
-| Servo Elbow | 2 |
+
+| Component            | GPIO   |
+| -------------------- | ------ |
+| Left Motor PWM       | 21     |
+| Left Motor IN1/IN2   | 20, 19 |
+| Right Motor PWM      | 22     |
+| Right Motor IN3/IN4  | 18, 17 |
+| Servo Base           | 0      |
+| Servo Shoulder       | 1      |
+| Servo Elbow          | 2      |
 | Ultrasonic TRIG/ECHO | 14, 15 |
-| OLED SDA/SCL | 4, 5 |
-| Battery ADC | 26 |
+| OLED SDA/SCL         | 4, 5   |
+| Battery ADC          | 26     |
 
 ---
 
@@ -91,28 +98,34 @@ UDFJC/emb1/robot0/
 ```
 
 ### `camera/analysis` format
+
 ```json
 {
-  "present":   { "red": true,  "green": false, "blue": false },
-  "percent":   { "red": 14,    "green": 3,     "blue": 0    },
-  "centroid":  {
-    "red":   { "x": 48, "y": 55 },
+  "present": { "red": true, "green": false, "blue": false },
+  "percent": { "red": 14, "green": 3, "blue": 0 },
+  "centroid": {
+    "red": { "x": 48, "y": 55 },
     "green": { "x": -1, "y": -1 },
-    "blue":  { "x": -1, "y": -1 }
+    "blue": { "x": -1, "y": -1 }
   },
-  "centered":   { "red": true,  "green": false, "blue": false },
-  "close":      { "red": true,  "green": false, "blue": false },
-  "separation": { "RG": 35,    "RB": -1,       "GB": -1     },
+  "centered": { "red": true, "green": false, "blue": false },
+  "close": { "red": true, "green": false, "blue": false },
+  "separation": { "RG": 35, "RB": -1, "GB": -1 },
   "dominant": "ROJO"
 }
 ```
 
 ### `robot/cmd` format
+
 ```json
 {
-  "v": 30,       "w": 0,
-  "alfa0": 0,    "alfa1": 76,   "alfa2": 0,
-  "duration": 1, "source": "cam"
+  "v": 30,
+  "w": 0,
+  "alfa0": 0,
+  "alfa1": 76,
+  "alfa2": 0,
+  "duration": 1,
+  "source": "cam"
 }
 ```
 
@@ -230,12 +243,14 @@ Camera Frame (JPEG 320×240)
 ## How to Run
 
 ### 1. Start the Broker
+
 ```bash
 cd broker/
 python simple_broker.py
 ```
 
 ### 2. Start the Dashboard
+
 ```bash
 cd pagina/
 python -m http.server 7777
@@ -243,16 +258,20 @@ python -m http.server 7777
 ```
 
 ### 3. Power on Pico W
+
 - Upload `raspberry/main.py` and all helper files via Thonny
 - Pico W auto-connects to `PlantaIIOT` and subscribes to broker
 
 ### 4. Power on ESP32-CAM
+
 - Flash `espcam_emb/espcam_emb.ino` via Arduino IDE
 - Wait for Pico W to connect first (avoids shared supply brownout)
 - ESP32-CAM auto-connects and starts publishing
 
 ### 5. Start Autonomous Mission
+
 Send from dashboard or broker client:
+
 ```json
 { "action": "PUB", "topic": "UDFJC/emb1/robot0/tracking/rojo", "data": {} }
 ```
